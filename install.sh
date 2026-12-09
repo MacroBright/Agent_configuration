@@ -44,24 +44,7 @@ if [ -d "${HOME_DIR}/.codex" ]; then
   mkdir -p "${HOME_DIR}/.codex/context/templates"
   cp "$REPO_DIR/global/templates/project-AGENTS.md" "${HOME_DIR}/.codex/context/templates/project-AGENTS.md"
   cp "$REPO_DIR/global/templates/robotics-AGENTS.md" "${HOME_DIR}/.codex/context/templates/robotics-AGENTS.md"
-  cp "$REPO_DIR/global/templates/project-SESSION_STATE.md" "${HOME_DIR}/.codex/context/templates/project-SESSION_STATE.md"
-  cp "$REPO_DIR/global/templates/COMPETENCE.md.template" "${HOME_DIR}/.codex/context/templates/COMPETENCE.md.template"
-  cp "$REPO_DIR/global/templates/STRATEGIES.md.template" "${HOME_DIR}/.codex/context/templates/STRATEGIES.md.template"
-  [ ! -f "${HOME_DIR}/.codex/COMPETENCE.md" ] && cp "$REPO_DIR/global/templates/COMPETENCE.md.template" "${HOME_DIR}/.codex/COMPETENCE.md"
-  [ ! -f "${HOME_DIR}/.codex/STRATEGIES.md" ] && cp "$REPO_DIR/global/templates/STRATEGIES.md.template" "${HOME_DIR}/.codex/STRATEGIES.md"
-  mkdir -p "${HOME_DIR}/.agent-memory"
-  touch "${HOME_DIR}/.agent-memory/knowledge-graph.jsonl"
-  say "已写入通用与机器人领域项目级模板与元认知资产"
-
-  # 协作 CLI 工具软链至 ~/.local/bin
-  mkdir -p "${HOME_DIR}/.local/bin"
-  for scr in collab-init collab-tmux collab-precompact; do
-    if [ -f "$REPO_DIR/scripts/${scr}.sh" ]; then
-      chmod +x "$REPO_DIR/scripts/${scr}.sh"
-      ln -sf "$REPO_DIR/scripts/${scr}.sh" "${HOME_DIR}/.local/bin/${scr}"
-    fi
-  done
-  say "已配置 ~/.local/bin/collab-* 协作工具软链"
+  say "已写入通用与机器人领域项目级模板"
 
   if [ ! -f "${HOME_DIR}/.codex/USER_CONTEXT.md" ]; then
     cp "$REPO_DIR/global/USER_CONTEXT.md.template" "${HOME_DIR}/.codex/USER_CONTEXT.md"
@@ -227,15 +210,6 @@ if [ -d "${HOME_DIR}/.gemini" ]; then
 }
 SKJSON
   say "已配置 ~/.gemini/config/skills.json 双重技能检索路径"
-
-  # 配置声明式自定义 Subagents (~/.gemini/config/agents/ · 借鉴 Antigravity 官方规范)
-  mkdir -p "${HOME_DIR}/.gemini/config/agents"
-  if [ -d "$REPO_DIR/agents" ]; then
-    for ag in "$REPO_DIR/agents"/*.md; do
-      [ -f "$ag" ] && ln -sf "$ag" "${HOME_DIR}/.gemini/config/agents/$(basename "$ag")"
-    done
-    say "已配置 ~/.gemini/config/agents/ 声明式 Subagents (explorer, challenger, auditor)"
-  fi
 fi
 
 # ---------- 7. agentctl（统一 skills / MCP 管理层） ----------

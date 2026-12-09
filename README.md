@@ -1,6 +1,6 @@
 # agent-config
 
-> Unified, version-controlled multi-agent configuration and engineering rules for Codex, Claude Code, OpenCode, Gemini CLI and Antigravity.
+> Unified, version-controlled personal agent configuration, engineering rules, MCP servers, plugins, and curated skills bootstrap pack for Codex, Claude Code, OpenCode, Gemini CLI and Antigravity.
 
 <p align="left">
   <a href="README.md">English</a> ·
@@ -34,9 +34,9 @@
 +-----------------------------+           +---------------------------------------------+
 | global/templates/           |           | per-agent/                                  |
 | ├── project-AGENTS.md       |           | ├── codex.config.toml.template              |
-| ├── robotics-AGENTS.md      |           | ├── claude.settings.json.template           |
-| └── project-SESSION_STATE.md|           | ├── claude.mcp.json.template                |
-+-----------------------------+           | ├── opencode.jsonc.template                 |
+| └── robotics-AGENTS.md      |           | ├── claude.settings.json.template           |
++-----------------------------+           | ├── claude.mcp.json.template                |
+                                          | ├── opencode.jsonc.template                 |
                                           | └── antigravity.mcp_config.json.template    |
                                           +---------------------------------------------+
                                     |
@@ -68,12 +68,11 @@
 ```text
 .
 ├── global/
-│   ├── AGENTS.md                  # Unified rules layer shared across all agents
+│   ├── AGENTS.md                  # Unified personal engineering rules (§§1–13)
 │   ├── USER_CONTEXT.md.template   # Long-term user context template
 │   └── templates/
 │       ├── project-AGENTS.md      # Template for standard software projects
-│       ├── robotics-AGENTS.md     # Template for robotics/CAN/ROS2/LeRobot projects
-│       └── project-SESSION_STATE.md  # Handoff blackboard for multi-agent work
+│       └── robotics-AGENTS.md     # Template for robotics/CAN/ROS2/LeRobot projects
 ├── per-agent/
 │   ├── codex.config.toml.template
 │   ├── claude.settings.json.template
@@ -88,10 +87,6 @@
 │   └── agentctl                   # Single-writer CLI for skills, MCP and plugins
 ├── tests/
 │   └── test_agentctl.py           # Isolated tests using a temporary HOME
-├── scripts/
-│   ├── collab-init.sh             # Project-level collaboration scaffolding
-│   ├── collab-tmux.sh             # Multi-agent tmux workspace and snapshots
-│   └── collab-precompact.sh       # Persist state before context compaction
 ├── install.sh                     # Interactive bootstrap script
 ├── verify.sh                      # Secret scanning and installation validation
 ├── LICENSE                        # MIT License
@@ -156,7 +151,6 @@ The verification script checks:
 ```bash
 agentctl status                  # canonical count, links, duplicates
 agentctl doctor                  # broken links, conflicts, duplicate copies
-agentctl audit [path] [--watch]  # project multi-agent readiness audit and watchdog guard (0-100 score, thrashing guard)
 agentctl list                    # skills and the agents that can see them
 
 agentctl install <path-or-git-url> [--name NAME] [--subpath skills] [--agent all]
@@ -235,92 +229,13 @@ The skill enforces dry-run-first for destructive operations, secret masking, and
 
 ---
 
-## Multi-Agent Collaboration & Shared Knowledge Graph
+## Multi-Agent Collaboration Workflow (Decoupled)
 
-`agent-config` formalizes a tripartite division of labor and persistent shared memory across **Antigravity, Claude Code, and Codex**.
+To keep solo agent sessions fast, clean, and token-light, the multi-agent orchestration framework (blackboards, atomic task locks, dispatch primitives, adversarial verification subagents, PreCompact hooks, tmux orchestration, and `coagent audit --watch` watchdog) has been decoupled into a dedicated repository:
 
-### 1. Tripartite Role Specialization Matrix
+- **[`MacroBright/coagent_workflow`](https://github.com/MacroBright/coagent_workflow)**
 
-| Agent | Core Model & Attributes | Strategic Role | Primary Responsibilities |
-| :--- | :--- | :--- | :--- |
-| **Antigravity** | **Gemini 3.8 Flash**<br>- 1M context window<br>- Auto-compaction (~135k tokens)<br>- Linux sandbox environment<br>- Multimodal document ingestion | **Reconnaissance & Global Scope**<br>*(看得广)* | - **Global Codebase Scanning**: Maps architecture topology, dependency graphs, and blast radius.<br>- **Specification Ingestion**: Parses PDFs, DBC specs, and hardware manuals; generates publication-grade diagrams (`diagram-design`).<br>- **Long-Running Migrations**: Executes multi-module batch migrations using auto-compaction and sandboxed execution.<br>- **Full-Spectrum Verification**: Runs project-wide regression testing and documentation closure. |
-| **Claude Code** | **DeepSeek V4.1 Flash**<br>- 1M context window<br>- Isolated subagent hierarchy<br>- Strict permission sandboxing (`Ask/Deny`) | **Deep Planning & Quality Arbiter**<br>*(想得深)* | - **Deep Task Breakdown**: Translates complex requirements into structured, low-risk `implementation_plan.md` designs.<br>- **Two-Axis Code Review**: Orchestrates parallel subagents for independent spec and standard verification (`two-axis-review`).<br>- **Deadlock & Race Condition Arbitration**: Root-cause analysis for subtle concurrency or multi-module state issues.<br>- **Hardware Safety Gatekeeper**: Enforces permission boundaries before critical hardware commands. |
-| **Codex** | **DeepSeek V4.1 Flash**<br>- Fine-tuned code model<br>- High-throughput routing<br>- Tight terminal integration | **Surgical Precision & Fast Execution**<br>*(改得准)* | - **Surgical Implementation**: Writes dense, deterministic code with minimal diffs and zero speculative bloat.<br>- **TDD & Protocol Scaffolding**: Rapid test scaffolding, CAN DBC serialization, and SocketCAN driver logic.<br>- **Adversarial Review**: Challenges implementation assumptions and detects corner-case regressions.<br>- **Hotfix Rapid Response**: Pinpoints single-point defects and applies verified fixes. |
-
-### 2. Four-Phase Collaborative Loop
-
-Complex tasks progress through a standardized handoff pipeline:
-
-```
-[Phase 1: Reconnaissance] ──> [Phase 2: Deep Planning] ──> [Phase 3: Surgical Execution] ──> [Phase 4: Global Verification]
-      (Antigravity)                  (Claude Code)                     (Codex)                       (Antigravity)
-   Broad scans & specs          Invariants & Task Plan            Rapid TDD & Code            Integration & Closure
-   Populate Graph               Update Blackboard                 Two-Axis Cross-Review       Archive State
-```
-
-1. **Phase 1: Reconnaissance & Impact Analysis (Antigravity)**: Scans codebase dependencies, parses hardware/protocol documents, generates architectural diagrams, and persists discovered entities to `~/.agent-memory/knowledge-graph.jsonl`.
-2. **Phase 2: Deep Planning & Architecture Arbitration (Claude Code)**: Breaks down requirements, defines architectural boundaries and safety invariants, generates `implementation_plan.md`, and updates `.agent/SESSION_STATE.md`.
-3. **Phase 3: Surgical Execution & Cross-Review (Codex + Claude Code)**: Codex writes TDD unit tests and driver/algorithm code; Claude Code runs two-axis reviews via subagents to verify standards and spec fidelity before merge.
-4. **Phase 4: Global Verification & Documentation Closure (Antigravity)**: Executes workspace-wide builds and virtual bus integration tests, verifies multi-module stability, updates ADRs and documentation, and seals the blackboard.
-
-### 3. Cross-Agent Shared Knowledge Graph (`~/.agent-memory/knowledge-graph.jsonl`)
-
-- Uses the MCP Knowledge Graph protocol (`@modelcontextprotocol/server-memory`) with all agents bound to one local JSONL path.
-- **Zero-Friction Knowledge Sync**: Hardware calibrations, protocol DBC schemas, or architectural constraints recorded by any agent via `create_entities` / `add_observations` are immediately accessible to all other agents via `read_graph` / `search_nodes`.
-
-### 4. Session State Blackboard Protocol (`.agent/SESSION_STATE.md`)
-
-- Provides a structured handoff template at `.agent/SESSION_STATE.md`, based on `global/templates/project-SESSION_STATE.md`.
-- Agents persist work summaries and invariant decisions into the blackboard before session handoffs, enabling incoming agents to resume instantly without context degradation.
-
-### 5. Human-in-the-Loop Governance
-
-- **Complexity Gating**: Trigger multi-agent collaboration only for greenfield projects or complex multi-module architecture tasks. Routine fixes and single-turn queries must be handled by a single agent.
-- **Pre-Collaboration Proposal**: Agents must outline objectives, role breakdowns, and expected artifacts for user review and approval before orchestrating multiple agents.
-- **Non-Presumption on Decisions**: Present 2–4 concrete choices for key architectural trade-offs, prefixing the recommended option with `(Recommended)`; never make unilateral architectural assumptions.
-- **Flexible Manual Dispatch**: Users retain total authority to bypass the standard four-phase sequence and chain any agents as desired.
-- **Structured Debriefing**: Upon finishing a collaborative cycle, the concluding agent provides a structured debrief covering status, artifacts, test evidence, and per-agent contributions.
-
-### 6. Activation
-
-New directories remain in clean, single-agent mode by default. To explicitly activate multi-agent collaboration for a project, use either method:
-
-1. **Interactive keyword in chat**: send `/collab-init` or `开启多 Agent 协作`. The agent displays a confirmation card to clarify task scope and select a domain template, then scaffolds `.agent/SESSION_STATE.md` and `AGENTS.md`.
-2. **Terminal utility**: run `collab-init` in the project root to provision `.agent/SESSION_STATE.md` interactively.
-
-### 7. Specialized Tooling Matrix in Collaboration Mode
-
-Each agent pre-screens and activates a lean toolkit curated from the verified skills and core MCP services:
-
-- **Antigravity (broad reconnaissance)**: `diagram-design`, `research`, `domain-modeling`, `documentation-and-adrs`, `verification-before-completion`, with MCPs `memory`, `markitdown`, `arxiv`, `obsidian`.
-- **Claude Code (deep planning and arbitration)**: `writing-plans`, `constraint-driven-development`, `subagent-driven-development`, `two-axis-review`, `robotics-hardware-safety`, with MCPs `memory`, `sequential-thinking`.
-- **Codex (surgical implementation and TDD)**: `test-driven-development`/`tdd`, `incremental-implementation`, `code-simplification`, `systematic-debugging`, `doubt-driven-development`, with native compiler and test toolchains.
-- **Continuous experience crystallization**: pitfalls and hardware calibrations are persisted to the shared graph via `add_observations`.
-- **Unconstrained solo mode**: during solo development, all agents retain full access to all installed skills and MCP tools.
-
-### 8. Architectural Synthesis
-
-The collaboration model incorporates proven patterns from open-source agent systems:
-
-1. **Cognitive Reflection Protocol (inspired by Hindsight)**: Replaces unstructured logs with a `Retain-Recall-Reflect` loop. Hard bugs and architectural deadlocks are distilled into `{Trigger → Gotcha → Crystallized Invariant}` entities in the shared graph, recalled under token budgets.
-2. **Task Atomic Locks & Iteration Guard (inspired by Paperclip)**: Subtasks cycle through `[PENDING] → [LOCKED: Agent] → [REVIEWING] → [COMPLETED]` to prevent conflicting edits; a default five-iteration budget acts as a runaway circuit breaker and escalates intractable deadlocks to the user.
-3. **Seat Topology & Workspace Snapshots (inspired by OpenRig)**: Assigns deterministic roles (`Seat 1 Recon`, `Seat 2 Lead`, `Seat 3 Coder`) and provides `collab-tmux` for terminal orchestration and snapshot persistence.
-4. **Context Virtualization & Computation Pushdown (inspired by Context-Mode)**: Promotes the "Think in Code" paradigm, executing inline micro-scripts for read-only analysis and returning only synthesized results; integrates the PreCompact hook with `collab-precompact`; enforces output safeguards via pipe truncation on test suites and build logs.
-5. **Adversarial Verification Tier, Exclusive File Ownership & Declarative Subagents (inspired by Antigravity Teamwork & Subagents)**: Establishes a 3-tier adversarial review in Phase 4 comprising Critic (code standards/interface contracts), Challenger (adversarial stress testing/worst-case complexity/CAN packet drop edge cases), and Auditor (ground-truth command output verification/anti-mock/anti-skip audit); enforces Exclusive File Ownership (`[FILES: ...]`); records 3 Integrity Modes (`development` / `demo` / `benchmark`); ships declarative subagent configurations (`agents/explorer.md`, `challenger.md`, `auditor.md`); and supports Fresh Successor Handoffs across milestones to eliminate context degradation.
-6. **Memory Namespaces, Lease Locks, Mesh Topology & Readiness Audit (inspired by Ruflo / claude-flow)**:
-   - **Memory Namespaces**: Segregates shared memory into `invariants` (permanent constraints), `patterns` (crystallized experiences), `collaboration` (ephemeral whiteboard notes), and `ephemeral` (short-lived handoff signals with TTL, automatically purged upon milestone completion to prevent long-term graph pollution);
-   - **Atomic Task Lock Leases & Deadlock Release**: Upgrades checkout syntax with timestamps and lease TTLs (`- [LOCKED: Codex @ HH:MM (TTL: 30m)] [FILES: ...]`), flagging expired leases as stale locks and enabling safe handoff takeovers;
-   - **Topology Dual-Mode**: Supports both standard 4-Phase Hierarchical pipelines and lightweight Pair/Mesh mode (Claude Code as Navigator and Codex as Driver for high-intensity algorithm and driver sprints);
-   - **Project Readiness Audit (`agentctl audit`)**: Scans project rules, blackboard status, deadlock risks, and command output safeguards to output a 0–100 readiness score.
-7. **Thread Pass-through, Inline/Spill Cache, and Speculative Execution (inspired by DeepSeek Super-agent Harness)**:
-   - **Thread Subscription & Direct Pass-through**: Binds tasks to `[SUBSCRIBED: <thread>]`, creating a Fast Path where follow-up compiler diagnostics and test output stream directly to the assigned Worker, skipping global re-reconnaissance and saving 30%~37% coordination tokens;
-   - **Inline & Spill Context Governance & Chain of Recall**: Treats LLM context as a cache; inlines high-locality IDs and summaries while spilling verbose logs/diffs to external files with reference pointers; entities link via short IDs (`inv-...`, `pat-...`), expanding step-by-step under token budgets;
-   - **Background Speculative Execution**: Silently attempts bug reproduction and minimal patch generation on scratch/speculative branches without holding global write locks; clean fixes with passing tests are promoted to formal PRs, while failures are silently discarded (0 noise);
-   - **Daemon-grade Semantic Watchdog (`agentctl audit --watch`)**: Runs continuous health audits, detecting when models thrash on identical files without passing tests, and automatically triggers `[SUSPENDED: THRASHING]` circuit breakers.
-8. **Dispatch Action Primitives, Metacognition Assets & Workspace State Persistence (inspired by Orkas)**:
-   - **Task Dispatch Action Primitives**: Explicitly tags task handoffs with atomic action semantics: `[ACTION: DISPATCH]` (hierarchical child delegation expecting synthesized return), `[ACTION: HANDOFF]` (full turn-level authority transfer with context cutover), and `[ACTION: SPAWN_WORKER]` (isolated scratch execution without baggage), eliminating ambiguous coordination roles;
-   - **Metacognition Evolution Assets (`COMPETENCE.md` & `STRATEGIES.md`)**: Replaces static system prompts with activity-driven (`isAgentDirty` + cooldown) self-evolution assets. Agents periodically consolidate newly demonstrated domain competencies, verified tool skills, and meta-learning strategies into repository and user-level profile documents;
-   - **Structured Workspace State Persistence**: Persists environmental invariants (`ROS_DOMAIN_ID`, device URDFs, simulator ports, active build flags) into a structured markdown table within `.agent/SESSION_STATE.md` and pre-compaction hooks, preserving vital workspace coordinates across aggressive context compression.
+Install it independently whenever you need multi-agent orchestration on complex projects.
 
 ---
 
@@ -358,10 +273,6 @@ Designed for physical system development. Enforces strict engineering guardrails
 - **Kinematic Standards**: Strict SI units (radians, rad/s, Nm, N, m); software limit saturation clamping; singularity damping (DLS).
 - **Asynchronous Policy Inference**: Isolates LeRobot neural-network compute from real-time control threads; applies action-chunk smoothing and safety-envelope interception.
 - **Hardware Safety Protocol**: Mandates a five-step validation ladder (`vcan0` → simulation → unpowered dry-run → low-speed test → explicit human signoff).
-
-### Collaboration Blackboard (`global/templates/project-SESSION_STATE.md`)
-
-Defines the handoff structure for multi-agent projects: current phase, task status, invariants, evidence, and the next agent's instructions.
 
 ---
 

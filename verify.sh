@@ -12,14 +12,11 @@ if [ -n "$HITS" ]; then echo "!! 发现疑似密钥："; echo "$HITS"; FAIL=1; e
 
 echo ""
 echo "===== 2) 仓库完整性 ====="
-for f in global/AGENTS.md global/USER_CONTEXT.md.template global/templates/project-AGENTS.md global/templates/robotics-AGENTS.md global/templates/project-SESSION_STATE.md \
-         global/templates/COMPETENCE.md.template global/templates/STRATEGIES.md.template \
+for f in global/AGENTS.md global/USER_CONTEXT.md.template global/templates/project-AGENTS.md global/templates/robotics-AGENTS.md \
          skills/manifest.yaml skills/curated.txt \
          per-agent/codex.config.toml.template per-agent/claude.settings.json.template per-agent/claude.mcp.json.template per-agent/opencode.jsonc.template per-agent/antigravity.mcp_config.json.template \
-         scripts/collab-init.sh scripts/collab-tmux.sh scripts/collab-precompact.sh \
          bin/agentctl skills/agent-config-manager/SKILL.md \
          tests/test_agentctl.py \
-         agents/explorer.md agents/challenger.md agents/auditor.md \
          install.sh verify.sh README.md README.zh-CN.md .gitignore; do
   if [ -f "$REPO_DIR/$f" ]; then echo "  ✓ $f"; else echo "  ✗ 缺失 $f"; FAIL=1; fi
 done
@@ -54,19 +51,6 @@ if [ -d "$HOME/.gemini" ]; then
   else
     echo "  ! Antigravity 配置文件不完整"
   fi
-  AG_N=$(ls -1 "$HOME/.gemini/config/agents"/*.md 2>/dev/null | wc -l)
-  if [ "$AG_N" -ge 3 ]; then
-    echo "  ✓ ~/.gemini/config/agents/ 声明式 Subagents 就位 ($AG_N 个)"
-  else
-    echo "  ! ~/.gemini/config/agents/ 缺少声明式 Subagents"
-  fi
-fi
-
-# 跨 Agent 共享记忆检查
-if [ -f "$HOME/.agent-memory/knowledge-graph.jsonl" ]; then
-  echo "  ✓ 跨 Agent 共享长程知识图谱就位 (~/.agent-memory/knowledge-graph.jsonl)"
-else
-  echo "  ! 共享知识图谱未初始化（可运行: mkdir -p ~/.agent-memory && touch ~/.agent-memory/knowledge-graph.jsonl）"
 fi
 
 # skill 可发现：curated 白名单在激活区是否都带 SKILL.md
